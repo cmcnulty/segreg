@@ -103,3 +103,20 @@ const model1 = piecewise(t, v, 0.05);
 // Less aggressive merging (more segments)
 const model2 = piecewise(t, v, 0.01);
 ```
+
+`min_stop_frac` is relative: it compares each merge's cost with the costs so far. On nearly straight data, where
+every cost is tiny, small noise (rounding to cents, floating-point error) can still look like a large relative jump,
+and no value of `min_stop_frac` reliably fixes that. The fourth parameter, `min_cost_frac`, is an absolute noise
+floor: merge costs below that fraction of the data's total variation (sum of squared deviations from the mean)
+count as zero.
+
+```typescript
+// Default noise floor (1e-6): breaks smaller than roughly 0.1% of the data's range are treated as noise
+const model3 = piecewise(t, v, 0.03, 1e-6);
+
+// Treat larger breaks as noise (fewer segments on noisy data)
+const model4 = piecewise(t, v, 0.03, 1e-3);
+
+// No noise floor (behavior before 0.5.8)
+const model5 = piecewise(t, v, 0.03, 0);
+```

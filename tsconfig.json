@@ -4,6 +4,7 @@
     "module": "NodeNext",
     "target": "ESNext",
     "esModuleInterop": true,
+    "isolatedModules": true,
     "moduleResolution": "nodenext",
     "rootDir": "./src",
     "outDir": "./dist",

@@ -4,10 +4,8 @@ export default {
   testEnvironment: 'node',
   // Tell Jest to treat .ts files as ESM modules
   extensionsToTreatAsEsm: ['.ts'],
-  globals: {
-    'ts-jest': {
-      useESM: true,
-    },
+  transform: {
+    '^.+\\.tsx?$': ['ts-jest', { useESM: true }],
   },
   moduleNameMapper: {
     '^(\\.{1,2}/.*)\\.js$': '$1', // Allows Jest to handle TS imports without extensions
