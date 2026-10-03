@@ -588,7 +588,24 @@ class MinHeap<T> {
 /**
  * Main piecewise regression function.
  */
-export function piecewise(t: number[], v: number[], min_stop_frac: number = 0.03): FittedModel {
+/**
+ * Fit a piecewise linear model to the data.
+ * @param t - x values
+ * @param v - y values
+ * @param min_stop_frac - relative stopping rule: merging stops before a merge whose cost increase is large
+ *   compared with the costs accumulated so far
+ * @param min_cost_frac - absolute noise floor: merge costs below this fraction of the data's total variation (sum
+ *   of squared deviations from the mean) are treated as zero. min_stop_frac compares costs with each other, so on
+ *   nearly straight data, where every cost is tiny, noise such as rounding or floating-point error would otherwise
+ *   look like a meaningful jump and leave the data split. At the default of 1e-6, a break smaller than roughly 0.1%
+ *   of the data's range is treated as noise. Set to 0 to disable the floor.
+ */
+export function piecewise(
+  t: number[],
+  v: number[],
+  min_stop_frac: number = 0.03,
+  min_cost_frac: number = 1e-6
+): FittedModel {
   // Preprocess the data
   const { t: sortedT, v: sortedV } = preprocess(t, v);
 
@@ -599,6 +616,11 @@ export function piecewise(t: number[], v: number[], min_stop_frac: number = 0.03
   // Create a min heap for merges - similar to heapify in Python
   const mergeHeap = new MinHeap<Merge>((a, b) => a.cost - b.cost);
   initMerges.forEach(merge => mergeHeap.push(merge));
+
+  // Costs below this are noise (see min_cost_frac)
+  const meanV = sortedV.reduce((sum, value) => sum + value, 0) / sortedV.length;
+  const totalVariation = sortedV.reduce((sum, value) => sum + (value - meanV) ** 2, 0);
+  const noiseFloor = min_cost_frac * totalVariation;
 
   // Track costs and best state
   let cumCost = 0.0;
@@ -620,9 +642,10 @@ export function piecewise(t: number[], v: number[], min_stop_frac: number = 0.03
     if (!nextMerge) break;
 
     // Update cost tracking
+    const cost = nextMerge.cost < noiseFloor ? 0 : nextMerge.cost;
     const prevBiggest = biggestCostIncrease;
-    cumCost += nextMerge.cost;
-    const costIncrease = nextMerge.cost - prevBiggest;
+    cumCost += cost;
+    const costIncrease = cost - prevBiggest;
     biggestCostIncrease = Math.max(prevBiggest, costIncrease);
 
     // Determine if this is the new best state

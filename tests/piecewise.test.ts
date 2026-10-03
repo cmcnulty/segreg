@@ -327,3 +327,57 @@ function boxMullerRandom(): number {
   while (v === 0) v = Math.random();
   return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
 }
+
+describe("noise on nearly straight data", () => {
+  const ages = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const ranges = (model: ReturnType<typeof piecewise>) => model.segments.map(s => `${s.start_t}-${s.end_t}`);
+
+  test("should not split a line on cent rounding (real data from wrs-chart)", () => {
+    // Monthly benefits rounded to the cent, times 12: steps of 1,136.04 with an extra 12 cents every fifth year
+    const t = ages(48, 70);
+    const v = [49291.8, 50427.84, 51563.880000000005, 52700.04, 53836.08, 54972.119999999995, 56108.16, 57244.2,
+      58380.36, 59516.4, 60652.44, 61788.479999999996, 62924.520000000004, 64060.68, 65196.72, 66332.76000000001,
+      67468.8, 68604.84, 69741, 70877.04000000001, 72013.08, 73149.12, 74285.16];
+
+    expect(ranges(piecewise(t, v))).toEqual(["48-70"]);
+  });
+
+  test("should not split a line on floating-point error", () => {
+    const t = ages(48, 70);
+    const v = t.map((_, i) => 49291.8 + 1136.04 * i);
+
+    expect(ranges(piecewise(t, v))).toEqual(["48-70"]);
+  });
+
+  test("should keep a real jump", () => {
+    // Slowly rising until 61, then a jump at 62
+    const t = ages(55, 72);
+    const v = t.map(a => (a < 62 ? 553.2 + 68.52 * (a - 55) : 22756.92 + 2127.08 * (a - 62)));
+
+    expect(ranges(piecewise(t, v))).toEqual(["55-61", "62-72"]);
+  });
+
+  test("should split on noise again with min_cost_frac set to 0 (the old behavior)", () => {
+    const t = ages(48, 70);
+    const v = t.map((_, i) => 49291.8 + 1136.04 * i);
+
+    expect(piecewise(t, v, 0.03, 0).segments.length).toBeGreaterThan(1);
+  });
+
+  test("should treat bigger breaks as noise with a higher min_cost_frac", () => {
+    // A 1,000-a-year rise that bends to 950 a year: a 5% change of slope
+    const t = ages(50, 70);
+    const v = t.map(a => (a <= 60 ? 1000 * (a - 50) : 10000 + 950 * (a - 60)));
+
+    expect(piecewise(t, v).segments.length).toBe(2);
+    expect(piecewise(t, v, 0.03, 0.01).segments.length).toBe(1);
+  });
+
+  test("should keep a real change of slope", () => {
+    // Rises 1,000 a year to 60, then 600 a year, continuing from the same value
+    const t = ages(50, 70);
+    const v = t.map(a => (a <= 60 ? 1000 * (a - 50) : 10000 + 600 * (a - 60)));
+
+    expect(piecewise(t, v).segments.length).toBe(2);
+  });
+});
