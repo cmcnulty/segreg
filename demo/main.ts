@@ -39,6 +39,8 @@ const presets: Record<string, () => Point[]> = {
         const noise = normals(7);
         return range(0, 40).map((x) => ({ x, y: 100 / (1 + Math.exp(-(x - 20) / 3)) + noise() * 2 }));
     },
+    exponential: () => range(0, 40).map((x) => ({ x, y: 1000 * 1.07 ** x })),
+    wave: () => range(0, 60).map((x) => ({ x, y: Math.sin(x / 5) * 10 })),
     benefit: () =>
         zip(
             range(55, 70),
@@ -113,17 +115,23 @@ let chart: Chart | undefined;
 function render() {
     const data = new FormData(form);
     const noise = Number(data.get('noise'));
-    const stop = Number(data.get('stop'));
-    const cost = Number(data.get('cost'));
+    // Read directly: disabled controls are left out of FormData
+    const control = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value;
+    const stop = Number(control('stop'));
+    const cost = Number(control('cost'));
     const snap = data.get('snap') === 'on';
     const compare = data.get('compare') === 'on';
+    const lines = Number(data.get('lines'));
+    (form.elements.namedItem('linesOut') as HTMLOutputElement).value = lines ? String(lines) : 'automatic';
+    ($('rule') as HTMLFieldSetElement).disabled = lines > 0;
     (form.elements.namedItem('noiseOut') as HTMLOutputElement).value = `${noise}% of the range`;
     (form.elements.namedItem('stopOut') as HTMLOutputElement).value = String(stop);
 
     const points = [...withNoise(presets[String(data.get('preset'))](), noise), ...added];
     const t = points.map((p) => p.x);
     const v = points.map((p) => p.y);
-    const fitted = points.length >= 2 ? piecewise(t, v, stop, cost).segments : [];
+    const options = lines ? { segments: lines } : { min_stop_frac: stop, min_cost_frac: cost };
+    const fitted = points.length >= 2 ? piecewise(t, v, options).segments : [];
     const segments = snap ? adjustSegmentsToSnapIntersections(fitted) : fitted;
 
     // How much less error the segments leave than one straight line
@@ -147,7 +155,7 @@ function render() {
     $('code').textContent = [
         `import { piecewise${snap ? ', adjustSegmentsToSnapIntersections' : ''} } from 'segreg';`,
         '',
-        `const { segments } = piecewise(t, v, ${stop}, ${cost});`,
+        `const { segments } = piecewise(t, v, ${lines ? `{ segments: ${lines} }` : `{ min_stop_frac: ${stop}, min_cost_frac: ${cost} }`});`,
         ...(snap ? ['const joined = adjustSegmentsToSnapIntersections(segments);'] : []),
         `// ${segments.length} segment${segments.length === 1 ? '' : 's'}: [{ start_t, end_t, coeffs: { slope, intercept } }, ...]`,
     ].join('\n');
