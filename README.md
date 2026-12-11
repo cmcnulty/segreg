@@ -1,8 +1,18 @@
-# piecewise
+# segreg
+
+[![CI](https://github.com/cmcnulty/segreg/actions/workflows/ci.yml/badge.svg)](https://github.com/cmcnulty/segreg/actions/workflows/ci.yml)
+[![Coverage](https://cmcnulty.github.io/segreg/coverage/badges/lines.svg)](https://cmcnulty.github.io/segreg/coverage/)
+[![npm](https://img.shields.io/npm/v/segreg)](https://www.npmjs.com/package/segreg)
+[![License](https://img.shields.io/npm/l/segreg)](https://www.npmjs.com/package/segreg)
+
+Piecewise linear regression for JavaScript and TypeScript. When one straight line can't describe your data, segreg
+finds where the trend changes, and fits a line to each part. It works out how many parts there are by itself.
+
+**[Try the demo](https://cmcnulty.github.io/segreg/)**
 
 This repo accompanies [Piecewise regression: when one line simply isn't enough](https://www.datadoghq.com/blog/engineering/piecewise-regression/), a blog post about Datadog's approach to piecewise regression. The code included here is intended to be minimal and readable; this is not a Swiss Army knife to solve all variations of piecewise regression problems.
 
-This is a TypeScript/JavaScript implementation of the piecewise regression algorithm.
+This is a TypeScript port of that algorithm, with types included.
 
 ## Installation & dependencies
 
@@ -19,7 +29,7 @@ npm install
 npm run build
 ```
 
-The package has no runtime dependencies. Development dependencies include TypeScript, Jest, and ts-jest for testing.
+The package has no runtime dependencies.
 
 ## Usage
 
@@ -30,10 +40,9 @@ import { piecewise } from 'segreg';
 
 // Generate sample data
 const t = Array.from({ length: 10 }, (_, i) => i);
-const v = [
-  ...Array.from({ length: 5 }, (_, i) => 2 * i),
-  ...Array.from({ length: 5 }, (_, i) => 10 - i)
-].map(val => val + (Math.random() - 0.5) * 2); // Add some noise
+const v = [...Array.from({ length: 5 }, (_, i) => 2 * i), ...Array.from({ length: 5 }, (_, i) => 10 - i)].map(
+    (val) => val + (Math.random() - 0.5) * 2,
+); // Add some noise
 ```
 
 Now, you're ready to fit a piecewise linear regression.
@@ -58,10 +67,10 @@ You can access the coefficients and domain information from each segment:
 
 ```typescript
 const segment = model.segments[0];
-console.log(segment.start_t);          // Starting t value
-console.log(segment.end_t);            // Ending t value
+console.log(segment.start_t); // Starting t value
+console.log(segment.end_t); // Ending t value
 console.log(segment.coeffs.intercept); // y-intercept
-console.log(segment.coeffs.slope);     // Slope
+console.log(segment.coeffs.slope); // Slope
 ```
 
 ## Advanced Features
@@ -77,15 +86,15 @@ const model = piecewise(t, v);
 
 // Find intersection between consecutive segments
 if (model.segments.length >= 2) {
-  const intersection = findIntersection(
-    model.segments[0],
-    model.segments[1],
-    0.05 // snap radius ratio (5% of bounding box diagonal)
-  );
+    const intersection = findIntersection(
+        model.segments[0],
+        model.segments[1],
+        0.05, // snap radius ratio (5% of bounding box diagonal)
+    );
 
-  if (intersection.intersects) {
-    console.log(`Intersection at t=${intersection.point.t}, y=${intersection.point.y}`);
-  }
+    if (intersection.intersects) {
+        console.log(`Intersection at t=${intersection.point.t}, y=${intersection.point.y}`);
+    }
 }
 
 // Adjust all segments to snap to their intersections
@@ -120,3 +129,36 @@ const model4 = piecewise(t, v, 0.03, 1e-3);
 // No noise floor (behavior before 0.5.8)
 const model5 = piecewise(t, v, 0.03, 0);
 ```
+
+## How many segments to expect
+
+segreg merges neighboring segments, cheapest first, and keeps the result from just before the merge that adds the
+most error. So it finds the places where the trend changes most:
+
+- Data with distinct phases splits cleanly: an S-curve into three lines (flat, rising, flat), a rise that levels
+  off into two
+- A smooth curve with no sharp bend, such as exponential growth, gets its two or three strongest bends, not a close
+  approximation with many lines. Lowering `min_stop_frac` doesn't change that; raising it gives fewer segments
+- Noisy data needs enough points: with only a few dozen, noise can look like a bend. A noisy straight line of a few
+  hundred points stays one segment
+
+## Development
+
+```bash
+npm test               # run the tests
+npm run test:coverage  # with coverage
+npm run lint           # ESLint and Prettier
+npm run typecheck      # type-check the library, tests and demo
+npm run demo:dev       # run the demo locally
+```
+
+### Releasing
+
+```bash
+npm run release:patch  # or release:minor, release:major
+```
+
+Run it on an up-to-date `main`. It checks lint, types and tests, bumps the version, and pushes the commit and tag.
+The tag starts the [publish workflow](.github/workflows/publish.yml), which stages the release on npm with
+provenance and creates the GitHub Release. To put it live, approve it with 2FA in the package's Staged Packages tab
+on npmjs.com (or `npm stage approve <id>`). Don't run `npm publish` yourself.
