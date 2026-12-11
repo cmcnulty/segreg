@@ -579,11 +579,32 @@ class MinHeap<T> {
     }
 }
 
-/**
- * Main piecewise regression function.
- */
+/** Options for {@link piecewise}. */
+export interface PiecewiseOptions {
+    /**
+     * Relative stopping rule: merging stops before a merge whose cost increase is large compared with the costs
+     * accumulated so far. Raise it for fewer segments. Default 0.03. Ignored when `segments` is set.
+     */
+    min_stop_frac?: number;
+    /**
+     * Absolute noise floor: merge costs below this fraction of the data's total variation (sum of squared deviations
+     * from the mean) count as zero. Default 1e-6; 0 turns it off. Ignored when `segments` is set.
+     */
+    min_cost_frac?: number;
+    /**
+     * Fit exactly this many segments, instead of letting the stopping rule decide. Use it to approximate a curve
+     * with as many straight lines as you want: the stopping rule finds where the trend changes most, so on a smooth
+     * curve it returns only two or three. A whole number of at least 1. If the data has too few points for that
+     * many segments (each starts with at least two distinct t values), you get as many as it can make.
+     */
+    segments?: number;
+}
+
 /**
  * Fit a piecewise linear model to the data.
+ *
+ * Call it as `piecewise(t, v, options)`, or as `piecewise(t, v, min_stop_frac, min_cost_frac)`.
+ *
  * @param t - x values
  * @param v - y values
  * @param min_stop_frac - relative stopping rule: merging stops before a merge whose cost increase is large
@@ -594,12 +615,25 @@ class MinHeap<T> {
  *   look like a meaningful jump and leave the data split. At the default of 1e-6, a break smaller than roughly 0.1%
  *   of the data's range is treated as noise. Set to 0 to disable the floor.
  */
+export function piecewise(t: number[], v: number[], options?: PiecewiseOptions): FittedModel;
+export function piecewise(t: number[], v: number[], min_stop_frac?: number, min_cost_frac?: number): FittedModel;
 export function piecewise(
     t: number[],
     v: number[],
-    min_stop_frac: number = 0.03,
-    min_cost_frac: number = 1e-6,
+    optionsOrStopFrac?: PiecewiseOptions | number,
+    costFrac?: number,
 ): FittedModel {
+    const options: PiecewiseOptions =
+        typeof optionsOrStopFrac === 'object' && optionsOrStopFrac !== null
+            ? optionsOrStopFrac
+            : { min_stop_frac: optionsOrStopFrac, min_cost_frac: costFrac };
+    const min_stop_frac = options.min_stop_frac ?? 0.03;
+    const min_cost_frac = options.min_cost_frac ?? 1e-6;
+    const target = options.segments;
+    if (target !== undefined && (!Number.isInteger(target) || target < 1)) {
+        throw new RangeError('`segments` must be a whole number of at least 1');
+    }
+
     // Preprocess the data
     const { t: sortedT, v: sortedV } = preprocess(t, v);
 
@@ -622,7 +656,8 @@ export function piecewise(
     let mergesSinceBest: Merge[] = [];
 
     // Main merge loop
-    while (segTracker.segments.length > 1 && mergeHeap.size > 0) {
+    // With `segments`, merge down to that many; otherwise to one, then undo back to the best state
+    while (segTracker.segments.length > (target ?? 1) && mergeHeap.size > 0) {
         // Get next valid merge
         let nextMerge: Merge | undefined;
         while (mergeHeap.size > 0) {
@@ -663,14 +698,16 @@ export function piecewise(
         }
     }
 
-    // Handle the edge case
-    if (biggestCostIncrease <= min_stop_frac * cumCost) {
-        mergesSinceBest = [];
-    }
+    if (target === undefined) {
+        // Handle the edge case
+        if (biggestCostIncrease <= min_stop_frac * cumCost) {
+            mergesSinceBest = [];
+        }
 
-    // Undo merges to get back to best state
-    for (let i = mergesSinceBest.length - 1; i >= 0; i--) {
-        segTracker.unapplyMerge(mergesSinceBest[i]);
+        // Undo merges to get back to best state
+        for (let i = mergesSinceBest.length - 1; i >= 0; i--) {
+            segTracker.unapplyMerge(mergesSinceBest[i]);
+        }
     }
 
     // Create fitted segments
