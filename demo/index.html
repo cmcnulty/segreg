@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>segreg: piecewise linear regression</title>
+        <meta
+            name="description"
+            content="Piecewise linear regression for JavaScript and TypeScript: find where the trend in your data changes, and fit a line to each part."
+        />
+        <link rel="stylesheet" href="./style.css" />
+    </head>
+    <body>
+        <header>
+            <h1>segreg</h1>
+            <p class="lede">
+                Piecewise linear regression for JavaScript and TypeScript. When one straight line can't describe your
+                data, segreg finds where the trend changes, and fits a line to each part. It works out how many parts
+                there are by itself.
+            </p>
+            <pre class="install"><code>npm install segreg</code></pre>
+        </header>
+
+        <main>
+            <form id="inputs" aria-label="Data and settings">
+                <label
+                    >Data
+                    <select name="preset">
+                        <option value="scurve" selected>S-curve: slow, fast, slow</option>
+                        <option value="benefit">Pension by retirement age (real data)</option>
+                        <option value="v">V shape (the example in Datadog's post)</option>
+                        <option value="sawtooth">Sawtooth: five segments</option>
+                        <option value="wavy">Wavy</option>
+                        <option value="line">A noisy straight line (400 points): stays one line</option>
+                        <option value="empty">Start empty: click to add points</option>
+                    </select>
+                </label>
+                <label
+                    >Noise: <output name="noiseOut"></output>
+                    <input name="noise" type="range" min="0" max="20" step="0.5" value="0"
+                /></label>
+                <label
+                    ><span><code>min_stop_frac</code>: <output name="stopOut"></output></span>
+                    <input name="stop" type="range" min="0.005" max="0.2" step="0.005" value="0.03" />
+                    <small>Higher means fewer segments</small>
+                </label>
+                <label
+                    ><span><code>min_cost_frac</code> (noise floor)</span>
+                    <select name="cost">
+                        <option value="0">0 (none)</option>
+                        <option value="1e-6" selected>1e-6 (default)</option>
+                        <option value="1e-4">1e-4</option>
+                        <option value="1e-3">1e-3</option>
+                        <option value="1e-2">1e-2</option>
+                    </select>
+                </label>
+                <label class="check"
+                    ><input name="compare" type="checkbox" checked /> <span>Compare with one straight line</span></label
+                >
+                <label class="check"
+                    ><input name="snap" type="checkbox" />
+                    <span
+                        >Join the segments where they meet <code>adjustSegmentsToSnapIntersections()</code></span
+                    ></label
+                >
+                <button type="button" id="clear">Remove the points I added</button>
+            </form>
+
+            <section class="results" aria-live="polite">
+                <div class="stats">
+                    <div><span class="label">Segments found</span><span id="count" class="value"></span></div>
+                    <div>
+                        <span class="label">Error, compared with one line</span><span id="better" class="value"></span>
+                    </div>
+                    <div><span class="label">Points</span><span id="points" class="value"></span></div>
+                </div>
+                <p class="hint">Click the chart to add a point.</p>
+                <div class="chart">
+                    <canvas id="chart" role="img" aria-label="Data points and fitted segments"></canvas>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Segment</th>
+                            <th scope="col">From t</th>
+                            <th scope="col">To t</th>
+                            <th scope="col">Slope</th>
+                            <th scope="col">Intercept</th>
+                        </tr>
+                    </thead>
+                    <tbody id="segments"></tbody>
+                </table>
+                <h2>The code</h2>
+                <pre><code id="code"></code></pre>
+            </section>
+        </main>
+
+        <footer>
+            <span id="version"></span> · <a href="https://github.com/cmcnulty/segreg">GitHub</a> ·
+            <a href="https://www.npmjs.com/package/segreg">npm</a> · <a href="./coverage/">Test coverage</a> · A port of
+            <a href="https://www.datadoghq.com/blog/engineering/piecewise-regression/"
+                >Datadog's piecewise regression</a
+            >
+        </footer>
+        <script type="module" src="./main.ts"></script>
+    </body>
+</html>
