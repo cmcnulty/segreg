@@ -1,13 +1,18 @@
 {
-  "include": ["src/**/*"],
-  "compilerOptions": {
-    "module": "NodeNext",
-    "target": "ESNext",
-    "esModuleInterop": true,
-    "isolatedModules": true,
-    "moduleResolution": "nodenext",
-    "rootDir": "./src",
-    "outDir": "./dist",
-    // ... other options
-  }
+    // Type-checks everything: the library, its tests, the demo and the config files.
+    // The published build uses tsconfig.build.json.
+    "compilerOptions": {
+        "target": "ES2022",
+        "lib": ["ES2022", "DOM", "DOM.Iterable"],
+        "module": "NodeNext",
+        "moduleResolution": "NodeNext",
+        "types": ["node"],
+        "strict": true,
+        "isolatedModules": true,
+        "verbatimModuleSyntax": true,
+        "forceConsistentCasingInFileNames": true,
+        "skipLibCheck": true,
+        "noEmit": true
+    },
+    "include": ["src", "test", "demo", "*.config.ts"]
 }

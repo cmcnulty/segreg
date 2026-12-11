@@ -1,4 +1,5 @@
 // piecewise.test.ts
+import { describe, expect, test } from 'vitest';
 import { findIntersection, piecewise, FittedSegment, adjustSegmentsToSnapIntersections } from '../src/piecewise.js'; // note the .js extension for ESM
 import seedrandom from 'seedrandom';
 
@@ -45,7 +46,7 @@ describe('piecewise regression fake data', () => {
         // populate t with 1 to 13
         const t = Array.from({ length: 16 }, (_, i) => i + 1);
         // populate v with 1 6 times and 7 7 times
-        const v = [...Array.from({ length: 10 }, (_, i) => i + 1), ...Array.from({ length: 6 }, (_, i) => 11)];
+        const v = [...Array.from({ length: 10 }, (_, i) => i + 1), ...Array.from({ length: 6 }, () => 11)];
 
         const model = piecewise(t, v);
 
@@ -65,8 +66,7 @@ describe('Single Line Test', () => {
      * We assume that rng() returns a uniform random number in (0,1).
      */
     function randomNormal(rng: seedrandom.PRNG): number {
-        let u = 0,
-            v = 0;
+        let u: number, v: number;
         // Avoid u or v being 0.
         do {
             u = rng();

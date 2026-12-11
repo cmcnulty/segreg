@@ -6,7 +6,7 @@
 /* --------------------------- Data Structures --------------------------- */
 
 // Regression coefficients: y = intercept + slope * t
-interface Coeffs {
+export interface Coeffs {
     intercept: number;
     slope: number;
 }
@@ -22,6 +22,8 @@ export class FittedSegment {
         this.coeffs = coeffs;
     }
 }
+
+export type { FittedModel };
 
 class FittedModel {
     segments: FittedSegment[];
@@ -261,7 +263,7 @@ function fitLine(
     end: number,
     covData?: number[],
 ): { coeffs: Coeffs; error: number; covData: number[] } {
-    let n = end - start;
+    const n = end - start;
 
     // Use provided covariance data if available
     if (covData && covData.length === 6) {
@@ -681,17 +683,12 @@ export function piecewise(
     return new FittedModel(fittedSegments);
 }
 
-interface IntersectionResult {
-    intersects: boolean;
-    point: { t: number; y: number } | null;
-}
-
-interface Point {
+export interface Point {
     t: number;
     y: number;
 }
 
-interface IntersectionResult {
+export interface IntersectionResult {
     intersects: boolean;
     point: Point | null;
 }
@@ -877,7 +874,7 @@ export function adjustSegmentsToSnapIntersections(
 
         const intersection = findIntersection(seg1, seg2, toleranceFactor);
 
-        if (intersection?.intersects) {
+        if (intersection.intersects && intersection.point) {
             const { t, y } = intersection.point;
 
             // Snap endpoints to intersection point

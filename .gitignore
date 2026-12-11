@@ -4,3 +4,7 @@ build/
 dist/
 
 node_modules
+node_modules/
+coverage/
+site/
+.DS_Store
