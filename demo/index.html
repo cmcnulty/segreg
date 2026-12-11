@@ -16,7 +16,7 @@
             <p class="lede">
                 Piecewise linear regression for JavaScript and TypeScript. When one straight line can't describe your
                 data, segreg finds where the trend changes, and fits a line to each part. It works out how many parts
-                there are by itself.
+                there are by itself, or fits as many lines as you ask for.
             </p>
             <pre class="install"><code>npm install segreg</code></pre>
         </header>
@@ -27,6 +27,8 @@
                     >Data
                     <select name="preset">
                         <option value="scurve" selected>S-curve: slow, fast, slow</option>
+                        <option value="exponential">Exponential growth: a smooth curve</option>
+                        <option value="wave">A wave</option>
                         <option value="benefit">Pension by retirement age (real data)</option>
                         <option value="v">V shape (the example in Datadog's post)</option>
                         <option value="sawtooth">Sawtooth: five segments</option>
@@ -40,20 +42,27 @@
                     <input name="noise" type="range" min="0" max="20" step="0.5" value="0"
                 /></label>
                 <label
-                    ><span><code>min_stop_frac</code>: <output name="stopOut"></output></span>
-                    <input name="stop" type="range" min="0.005" max="0.2" step="0.005" value="0.03" />
-                    <small>Higher means fewer segments</small>
+                    >Lines: <output name="linesOut"></output>
+                    <input name="lines" type="range" min="0" max="12" step="1" value="0" />
+                    <small>Automatic finds where the trend changes most. Pick a number to fit that many lines.</small>
                 </label>
-                <label
-                    ><span><code>min_cost_frac</code> (noise floor)</span>
-                    <select name="cost">
-                        <option value="0">0 (none)</option>
-                        <option value="1e-6" selected>1e-6 (default)</option>
-                        <option value="1e-4">1e-4</option>
-                        <option value="1e-3">1e-3</option>
-                        <option value="1e-2">1e-2</option>
-                    </select>
-                </label>
+                <fieldset id="rule">
+                    <label
+                        ><span><code>min_stop_frac</code>: <output name="stopOut"></output></span>
+                        <input name="stop" type="range" min="0.005" max="0.2" step="0.005" value="0.03" />
+                        <small>Higher means fewer segments</small>
+                    </label>
+                    <label
+                        ><span><code>min_cost_frac</code> (noise floor)</span>
+                        <select name="cost">
+                            <option value="0">0 (none)</option>
+                            <option value="1e-6" selected>1e-6 (default)</option>
+                            <option value="1e-4">1e-4</option>
+                            <option value="1e-3">1e-3</option>
+                            <option value="1e-2">1e-2</option>
+                        </select>
+                    </label>
+                </fieldset>
                 <label class="check"
                     ><input name="compare" type="checkbox" checked /> <span>Compare with one straight line</span></label
                 >

@@ -101,34 +101,52 @@ if (model.segments.length >= 2) {
 const adjustedSegments = adjustSegmentsToSnapIntersections(model.segments, 0.05);
 ```
 
+### A chosen number of lines
+
+To approximate a curve with a set number of straight lines, pass `segments`. segreg keeps merging until that many
+are left, so a smooth curve gets as close a fit as you ask for:
+
+```typescript
+const x = Array.from({ length: 40 }, (_, i) => i);
+const y = x.map((i) => 1000 * 1.07 ** i); // exponential growth
+
+piecewise(x, y).segments.length; // 2: the stopping rule finds the strongest bends
+piecewise(x, y, { segments: 8 }).segments.length; // 8
+```
+
+Each segment needs at least two points, so you can get fewer segments than you asked for when there aren't enough
+points (10 segments from 6 points gives 3). `segments` must be a whole number of at least 1. With `segments`, the
+stopping rule below is ignored.
+
 ### Custom Stopping Criteria
 
-You can adjust the `min_stop_frac` parameter to control when the algorithm stops merging segments:
+Without `segments`, segreg decides when to stop merging. You can adjust `min_stop_frac` to control when it stops:
 
 ```typescript
 // More aggressive merging (fewer segments)
-const model1 = piecewise(t, v, 0.05);
+const model1 = piecewise(t, v, { min_stop_frac: 0.05 });
 
 // Less aggressive merging (more segments)
-const model2 = piecewise(t, v, 0.01);
+const model2 = piecewise(t, v, { min_stop_frac: 0.01 });
 ```
 
 `min_stop_frac` is relative: it compares each merge's cost with the costs so far. On nearly straight data, where
 every cost is tiny, small noise (rounding to cents, floating-point error) can still look like a large relative jump,
-and no value of `min_stop_frac` reliably fixes that. The fourth parameter, `min_cost_frac`, is an absolute noise
-floor: merge costs below that fraction of the data's total variation (sum of squared deviations from the mean)
-count as zero.
+and no value of `min_stop_frac` reliably fixes that. `min_cost_frac` is an absolute noise floor: merge costs below
+that fraction of the data's total variation (sum of squared deviations from the mean) count as zero.
 
 ```typescript
 // Default noise floor (1e-6): breaks smaller than roughly 0.1% of the data's range are treated as noise
-const model3 = piecewise(t, v, 0.03, 1e-6);
+const model3 = piecewise(t, v, { min_cost_frac: 1e-6 });
 
 // Treat larger breaks as noise (fewer segments on noisy data)
-const model4 = piecewise(t, v, 0.03, 1e-3);
+const model4 = piecewise(t, v, { min_cost_frac: 1e-3 });
 
 // No noise floor (behavior before 0.5.8)
-const model5 = piecewise(t, v, 0.03, 0);
+const model5 = piecewise(t, v, { min_cost_frac: 0 });
 ```
+
+Both can also be passed as the third and fourth arguments, as in earlier versions: `piecewise(t, v, 0.03, 1e-6)`.
 
 ## How many segments to expect
 
@@ -138,7 +156,8 @@ most error. So it finds the places where the trend changes most:
 - Data with distinct phases splits cleanly: an S-curve into three lines (flat, rising, flat), a rise that levels
   off into two
 - A smooth curve with no sharp bend, such as exponential growth, gets its two or three strongest bends, not a close
-  approximation with many lines. Lowering `min_stop_frac` doesn't change that; raising it gives fewer segments
+  approximation with many lines. Lowering `min_stop_frac` doesn't change that; raising it gives fewer segments.
+  Pass `segments` for a closer approximation
 - Noisy data needs enough points: with only a few dozen, noise can look like a bend. A noisy straight line of a few
   hundred points stays one segment
 

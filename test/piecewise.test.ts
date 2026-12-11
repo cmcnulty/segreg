@@ -384,3 +384,66 @@ describe('noise on nearly straight data', () => {
         expect(piecewise(t, v).segments.length).toBe(2);
     });
 });
+
+describe('segments option', () => {
+    const t = Array.from({ length: 41 }, (_, i) => i);
+    const v = t.map((x) => 1000 * 1.07 ** x); // exponential growth: a smooth curve with no sharp bend
+
+    // Sum of squared errors of the data against the segment covering each point
+    const squaredError = (segments: FittedSegment[]) =>
+        t.reduce((sum, x, i) => {
+            const seg = segments.find((s) => x >= s.start_t && x <= s.end_t)!;
+            return sum + (v[i] - (seg.coeffs.intercept + seg.coeffs.slope * x)) ** 2;
+        }, 0);
+
+    test('the stopping rule finds only the main bend of a smooth curve', () => {
+        expect(piecewise(t, v).segments.length).toBe(2);
+    });
+
+    test('fits exactly the number of segments asked for', () => {
+        for (const n of [1, 2, 4, 8, 12]) {
+            expect(piecewise(t, v, { segments: n }).segments.length).toBe(n);
+        }
+    });
+
+    test('the segments cover the data in order, without gaps', () => {
+        const { segments } = piecewise(t, v, { segments: 6 });
+        expect(segments[0].start_t).toBe(0);
+        expect(segments.at(-1)!.end_t).toBe(40);
+        for (let i = 1; i < segments.length; i++) {
+            expect(segments[i].start_t).toBe(segments[i - 1].end_t + 1);
+        }
+    });
+
+    test('more segments follow the curve more closely', () => {
+        const errors = [1, 2, 4, 8].map((n) => squaredError(piecewise(t, v, { segments: n }).segments));
+        for (let i = 1; i < errors.length; i++) {
+            expect(errors[i]).toBeLessThan(errors[i - 1]);
+        }
+    });
+
+    test('asking for more segments than the data allows gives as many as it can', () => {
+        const few = [0, 1, 2, 3, 4, 5];
+        expect(
+            piecewise(
+                few,
+                few.map((x) => x * x),
+                { segments: 10 },
+            ).segments.length,
+        ).toBe(3);
+    });
+
+    test('options give the same result as the positional arguments', () => {
+        const w = [...Array.from({ length: 10 }, (_, i) => i + 1), ...Array.from({ length: 6 }, () => 11)];
+        const x = Array.from({ length: 16 }, (_, i) => i + 1);
+        expect(piecewise(x, w, { min_stop_frac: 0.05, min_cost_frac: 0 })).toEqual(piecewise(x, w, 0.05, 0));
+        expect(piecewise(x, w, {})).toEqual(piecewise(x, w));
+        expect(piecewise(x, w, undefined, 0)).toEqual(piecewise(x, w, { min_cost_frac: 0 }));
+    });
+
+    test('rejects a segment count that is not a whole number of at least 1', () => {
+        for (const n of [0, -1, 2.5, NaN]) {
+            expect(() => piecewise(t, v, { segments: n })).toThrow(RangeError);
+        }
+    });
+});
