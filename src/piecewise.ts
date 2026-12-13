@@ -582,13 +582,17 @@ class MinHeap<T> {
 /** Options for {@link piecewise}. */
 export interface PiecewiseOptions {
     /**
-     * Relative stopping rule: merging stops before a merge whose cost increase is large compared with the costs
-     * accumulated so far. Raise it for fewer segments. Default 0.03. Ignored when `segments` is set.
+     * Decides whether the data is split at all. The breaks go where merging adds the most error; if that biggest jump
+     * is less than this fraction of the error of one straight line, it counts as noise and you get one line. It
+     * doesn't otherwise change how many segments you get: raising it can only turn a split into one line, lowering
+     * it can only turn one line into a split. Use `segments` for more or fewer. Default 0.03, as in Datadog's
+     * original. Ignored when `segments` is set.
      */
     min_stop_frac?: number;
     /**
-     * Absolute noise floor: merge costs below this fraction of the data's total variation (sum of squared deviations
-     * from the mean) count as zero. Default 1e-6; 0 turns it off. Ignored when `segments` is set.
+     * Noise floor, so exactly straight data isn't split by rounding or floating-point error: merge costs below this
+     * fraction of the data's total variation (sum of squared deviations from the mean) count as zero. Default 1e-6;
+     * 0 turns it off. Ignored when `segments` is set.
      */
     min_cost_frac?: number;
     /**
@@ -607,13 +611,13 @@ export interface PiecewiseOptions {
  *
  * @param t - x values
  * @param v - y values
- * @param min_stop_frac - relative stopping rule: merging stops before a merge whose cost increase is large
- *   compared with the costs accumulated so far
- * @param min_cost_frac - absolute noise floor: merge costs below this fraction of the data's total variation (sum
- *   of squared deviations from the mean) are treated as zero. min_stop_frac compares costs with each other, so on
- *   nearly straight data, where every cost is tiny, noise such as rounding or floating-point error would otherwise
- *   look like a meaningful jump and leave the data split. At the default of 1e-6, a break smaller than roughly 0.1%
- *   of the data's range is treated as noise. Set to 0 to disable the floor.
+ * @param min_stop_frac - decides whether the data is split at all: if the biggest jump in error while merging is
+ *   less than this fraction of the error of one straight line, you get one line. It doesn't otherwise change how
+ *   many segments you get (see {@link PiecewiseOptions.min_stop_frac})
+ * @param min_cost_frac - noise floor: merge costs below this fraction of the data's total variation (sum of squared
+ *   deviations from the mean) are treated as zero. On exactly straight data every cost is tiny, so rounding or
+ *   floating-point error would otherwise look like a meaningful jump and leave the data split. At the default of
+ *   1e-6, a break smaller than roughly 0.1% of the data's range is treated as noise. Set to 0 to disable the floor.
  */
 export function piecewise(t: number[], v: number[], options?: PiecewiseOptions): FittedModel;
 export function piecewise(t: number[], v: number[], min_stop_frac?: number, min_cost_frac?: number): FittedModel;

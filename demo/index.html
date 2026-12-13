@@ -46,23 +46,6 @@
                     <input name="lines" type="range" min="0" max="12" step="1" value="0" />
                     <small>Automatic finds where the trend changes most. Pick a number to fit that many lines.</small>
                 </label>
-                <fieldset id="rule">
-                    <label
-                        ><span><code>min_stop_frac</code>: <output name="stopOut"></output></span>
-                        <input name="stop" type="range" min="0.005" max="0.2" step="0.005" value="0.03" />
-                        <small>Higher means fewer segments</small>
-                    </label>
-                    <label
-                        ><span><code>min_cost_frac</code> (noise floor)</span>
-                        <select name="cost">
-                            <option value="0">0 (none)</option>
-                            <option value="1e-6" selected>1e-6 (default)</option>
-                            <option value="1e-4">1e-4</option>
-                            <option value="1e-3">1e-3</option>
-                            <option value="1e-2">1e-2</option>
-                        </select>
-                    </label>
-                </fieldset>
                 <label class="check"
                     ><input name="compare" type="checkbox" checked /> <span>Compare with one straight line</span></label
                 >
