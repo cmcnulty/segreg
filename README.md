@@ -116,34 +116,37 @@ piecewise(x, y, { segments: 8 }).segments.length; // 8
 
 Each segment needs at least two points, so you can get fewer segments than you asked for when there aren't enough
 points (10 segments from 6 points gives 3). `segments` must be a whole number of at least 1. With `segments`, the
-stopping rule below is ignored.
+stopping rule and its options are ignored.
 
-### Custom Stopping Criteria
+### Tuning the stopping rule
 
-Without `segments`, segreg decides when to stop merging. You can adjust `min_stop_frac` to control when it stops:
+Without `segments`, segreg places the breaks itself (see [How many segments to expect](#how-many-segments-to-expect)).
+Two options adjust that. The defaults suit most data, and to get more or fewer segments you pass `segments` instead.
+
+`min_stop_frac` (default 0.03, as in Datadog's original) decides whether the data is split at all. If the biggest
+jump in error while merging is less than that fraction of the error of one straight line, the jump is treated as
+noise and you get one line. It doesn't otherwise change how many segments you get: raising it can only turn a split
+into one line, and lowering it can only turn one line into a split.
 
 ```typescript
-// More aggressive merging (fewer segments)
-const model1 = piecewise(t, v, { min_stop_frac: 0.05 });
+// Need a stronger break before splitting
+const model1 = piecewise(t, v, { min_stop_frac: 0.1 });
 
-// Less aggressive merging (more segments)
+// Split on weaker breaks, at the risk of splitting noise
 const model2 = piecewise(t, v, { min_stop_frac: 0.01 });
 ```
 
-`min_stop_frac` is relative: it compares each merge's cost with the costs so far. On nearly straight data, where
-every cost is tiny, small noise (rounding to cents, floating-point error) can still look like a large relative jump,
-and no value of `min_stop_frac` reliably fixes that. `min_cost_frac` is an absolute noise floor: merge costs below
-that fraction of the data's total variation (sum of squared deviations from the mean) count as zero.
+`min_cost_frac` (default 1e-6) is a noise floor for exactly straight data. There every merge costs almost nothing, so
+rounding (to cents, say) or floating-point error can look like a big jump and split the line. Merge costs below that
+fraction of the data's total variation (sum of squared deviations from the mean) count as zero. At the default, a
+break smaller than roughly 0.1% of the data's range is treated as noise.
 
 ```typescript
-// Default noise floor (1e-6): breaks smaller than roughly 0.1% of the data's range are treated as noise
-const model3 = piecewise(t, v, { min_cost_frac: 1e-6 });
-
-// Treat larger breaks as noise (fewer segments on noisy data)
-const model4 = piecewise(t, v, { min_cost_frac: 1e-3 });
+// Treat larger breaks as noise
+const model3 = piecewise(t, v, { min_cost_frac: 1e-3 });
 
 // No noise floor (behavior before 0.5.8)
-const model5 = piecewise(t, v, { min_cost_frac: 0 });
+const model4 = piecewise(t, v, { min_cost_frac: 0 });
 ```
 
 Both can also be passed as the third and fourth arguments, as in earlier versions: `piecewise(t, v, 0.03, 1e-6)`.
@@ -156,8 +159,8 @@ most error. So it finds the places where the trend changes most:
 - Data with distinct phases splits cleanly: an S-curve into three lines (flat, rising, flat), a rise that levels
   off into two
 - A smooth curve with no sharp bend, such as exponential growth, gets its two or three strongest bends, not a close
-  approximation with many lines. Lowering `min_stop_frac` doesn't change that; raising it gives fewer segments.
-  Pass `segments` for a closer approximation
+  approximation with many lines. `min_stop_frac` doesn't change that. Pass `segments` for a closer
+  approximation
 - Noisy data needs enough points: with only a few dozen, noise can look like a bend. A noisy straight line of a few
   hundred points stays one segment
 

@@ -115,23 +115,16 @@ let chart: Chart | undefined;
 function render() {
     const data = new FormData(form);
     const noise = Number(data.get('noise'));
-    // Read directly: disabled controls are left out of FormData
-    const control = (name: string) => (form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value;
-    const stop = Number(control('stop'));
-    const cost = Number(control('cost'));
     const snap = data.get('snap') === 'on';
     const compare = data.get('compare') === 'on';
     const lines = Number(data.get('lines'));
     (form.elements.namedItem('linesOut') as HTMLOutputElement).value = lines ? String(lines) : 'automatic';
-    ($('rule') as HTMLFieldSetElement).disabled = lines > 0;
     (form.elements.namedItem('noiseOut') as HTMLOutputElement).value = `${noise}% of the range`;
-    (form.elements.namedItem('stopOut') as HTMLOutputElement).value = String(stop);
 
     const points = [...withNoise(presets[String(data.get('preset'))](), noise), ...added];
     const t = points.map((p) => p.x);
     const v = points.map((p) => p.y);
-    const options = lines ? { segments: lines } : { min_stop_frac: stop, min_cost_frac: cost };
-    const fitted = points.length >= 2 ? piecewise(t, v, options).segments : [];
+    const fitted = points.length >= 2 ? piecewise(t, v, lines ? { segments: lines } : {}).segments : [];
     const segments = snap ? adjustSegmentsToSnapIntersections(fitted) : fitted;
 
     // How much less error the segments leave than one straight line
@@ -155,7 +148,7 @@ function render() {
     $('code').textContent = [
         `import { piecewise${snap ? ', adjustSegmentsToSnapIntersections' : ''} } from 'segreg';`,
         '',
-        `const { segments } = piecewise(t, v, ${lines ? `{ segments: ${lines} }` : `{ min_stop_frac: ${stop}, min_cost_frac: ${cost} }`});`,
+        `const { segments } = piecewise(t, v${lines ? `, { segments: ${lines} }` : ''});`,
         ...(snap ? ['const joined = adjustSegmentsToSnapIntersections(segments);'] : []),
         `// ${segments.length} segment${segments.length === 1 ? '' : 's'}: [{ start_t, end_t, coeffs: { slope, intercept } }, ...]`,
     ].join('\n');
