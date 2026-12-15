@@ -12,8 +12,13 @@ export interface Coeffs {
 }
 
 export class FittedSegment {
-    start_t: number; // first t value to which this segment applies
-    end_t: number; // last t value to which this segment applies
+    /** The first t value of the data points this segment was fitted to */
+    start_t: number;
+    /**
+     * The last t value of the data points this segment was fitted to, included. Unlike Datadog's Python original,
+     * where it's the next segment's start_t, it leaves a gap before the next segment's start_t.
+     */
+    end_t: number;
     coeffs: Coeffs;
 
     constructor(start_t: number, end_t: number, coeffs: Coeffs) {

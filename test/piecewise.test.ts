@@ -171,25 +171,14 @@ describe('Test Messy t-values', () => {
         const [seg1, seg2] = model.segments;
 
         // After preprocessing the t-values are sorted.
-        // Expected: first segment covers t in [0.2, 1.0] with constant value 0,
+        // Expected: first segment covers t in [0.2, 0.5] with constant value 0,
         // and second covers [1.0, 2.3] with constant value 5.
         expect(seg1.start_t).toBe(0.2);
         expect(seg1.end_t).toBe(0.5);
-
-        // THESE TWO ARE FAILING:
-        /*
-    Expected: 0
-    Received: -2.3381294964028774
-    */
         expect(seg1.coeffs.intercept).toBeCloseTo(0);
-
-        /*
-      Expected: 0
-      Received: 6.834532374100719
-    */
         expect(seg1.coeffs.slope).toBeCloseTo(0);
 
-        // expect(seg2.start_t).toBe(1.0);
+        expect(seg2.start_t).toBe(1.0);
         expect(seg2.end_t).toBe(2.3);
         expect(seg2.coeffs.intercept).toBeCloseTo(5);
         expect(seg2.coeffs.slope).toBeCloseTo(0);
