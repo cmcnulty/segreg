@@ -55,23 +55,39 @@ const model = piecewise(t, v);
 
 ```typescript
 console.log(model.segments.length); // Number of segments
-console.log(model.segments[0]);
-// FittedSegment {
-//   start_t: 0,
-//   end_t: 5,
-//   coeffs: { intercept: -0.857, slope: 2.224 }
-// }
+console.log(model.segments);
+// [
+//   FittedSegment { start_t: 0, end_t: 4, coeffs: { intercept: ≈0, slope: ≈2 } },
+//   FittedSegment { start_t: 5, end_t: 9, coeffs: { intercept: ≈15, slope: ≈-1 } }
+// ]
 ```
+
+The coefficients vary with the random noise. Without it, they're exactly 0 and 2, then 15 and -1.
 
 You can access the coefficients and domain information from each segment:
 
 ```typescript
 const segment = model.segments[0];
-console.log(segment.start_t); // Starting t value
-console.log(segment.end_t); // Ending t value
+console.log(segment.start_t); // First t value in the segment
+console.log(segment.end_t); // Last t value in the segment
 console.log(segment.coeffs.intercept); // y-intercept
 console.log(segment.coeffs.slope); // Slope
 ```
+
+### Segment domains
+
+`start_t` and `end_t` are the first and last `t` values of the data points a segment was fitted to. Both are included.
+Each data point belongs to exactly one segment, and points with the same `t` always share a segment.
+
+So consecutive segments don't touch. Between one segment's `end_t` and the next one's `start_t` (4 and 5 above) there
+is a gap that no segment covers. Every data point falls in some segment, but a new `t` in a gap doesn't, so to
+predict there, choose a rule, such as the nearer segment, or snap the segments together first (see
+[Intersection detection](#intersection-detection)). Snapping sets `end_t` and the next `start_t` to the point where
+the two lines cross. Where the lines don't cross near the boundary, the gap stays.
+
+This differs from Datadog's Python original. There, `end_t` is the first `t` the segment no longer applies to,
+which is the next segment's `start_t`, except for the last segment, where it's the last `t`. For the data above,
+Python gives the first segment `end_t: 5`, and segreg gives 4.
 
 ## Advanced Features
 
