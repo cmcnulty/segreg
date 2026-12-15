@@ -110,7 +110,7 @@ are left, so a smooth curve gets as close a fit as you ask for:
 const x = Array.from({ length: 40 }, (_, i) => i);
 const y = x.map((i) => 1000 * 1.07 ** i); // exponential growth
 
-piecewise(x, y).segments.length; // 2: the stopping rule finds the strongest bends
+piecewise(x, y).segments.length; // 3: the stopping rule finds where it bends most
 piecewise(x, y, { segments: 8 }).segments.length; // 8
 ```
 
@@ -123,16 +123,17 @@ stopping rule and its options are ignored.
 Without `segments`, segreg places the breaks itself (see [How many segments to expect](#how-many-segments-to-expect)).
 Two options adjust that. The defaults suit most data, and to get more or fewer segments you pass `segments` instead.
 
-`min_stop_frac` (default 0.03, as in Datadog's original) decides whether the data is split at all. If the biggest
-jump in error while merging is less than that fraction of the error of one straight line, the jump is treated as
-noise and you get one line. It doesn't otherwise change how many segments you get: raising it can only turn a split
-into one line, and lowering it can only turn one line into a split.
+`min_stop_frac` (default 0.03, as in Datadog's original) is how much error, as a fraction of the error of one
+straight line, a break must account for. It decides whether the data is split at all: if the biggest jump in error
+while merging is less than that, the jump is treated as noise and you get one line. And segreg only stops before a
+merge that adds at least that much error, so raising it usually gives fewer segments, and lowering it more. Lower it
+with care: on a noisy straight line of 400 points, 0.01 gives 15 segments and 0.001 gives 87.
 
 ```typescript
-// Need a stronger break before splitting
+// Only strong breaks
 const model1 = piecewise(t, v, { min_stop_frac: 0.1 });
 
-// Split on weaker breaks, at the risk of splitting noise
+// Weaker breaks too, at the risk of splitting noise
 const model2 = piecewise(t, v, { min_stop_frac: 0.01 });
 ```
 
@@ -153,16 +154,21 @@ Both can also be passed as the third and fourth arguments, as in earlier version
 
 ## How many segments to expect
 
-segreg merges neighboring segments, cheapest first, and keeps the result from just before the merge that adds the
-most error. So it finds the places where the trend changes most:
+segreg merges neighboring segments, cheapest first, all the way to one line. Each merge adds error, and merges
+cost more as the segments get longer. segreg keeps the result from just before the merge whose cost jumps the most
+compared with the merge before it. So it finds the places where the trend changes most:
 
 - Data with distinct phases splits cleanly: an S-curve into three lines (flat, rising, flat), a rise that levels
   off into two
-- A smooth curve with no sharp bend, such as exponential growth, gets its two or three strongest bends, not a close
-  approximation with many lines. `min_stop_frac` doesn't change that. Pass `segments` for a closer
-  approximation
+- A wave gets one line for each rise and fall
+- A smooth curve with no sharp bend, such as exponential growth, gets its strongest bends (three for the demo's
+  exponential), not a close approximation with many lines. Pass `segments` for a closer approximation
 - Noisy data needs enough points: with only a few dozen, noise can look like a bend. A noisy straight line of a few
   hundred points stays one segment
+
+Datadog's original instead stops before the last merge whose cost jumps by more than any earlier jump, measured in
+absolute terms. As later merges join longer segments and cost more, that comes late, so it rarely gives more than
+two or three segments: three for the demo's wave, which has five rises and falls. segreg used it before 0.8.0.
 
 ## Development
 

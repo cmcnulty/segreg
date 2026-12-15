@@ -579,14 +579,44 @@ class MinHeap<T> {
     }
 }
 
+/**
+ * Where to stop merging: the number of merges to keep, so the result has as many segments as before merge `stop`.
+ *
+ * It stops before the merge that costs the most relative to the merge before it. On a smooth curve every merge costs
+ * more than the last, as the segments get longer, so judging the jumps by their absolute size (as Datadog's original
+ * does) stops at two or three segments whatever the shape; a ratio finds where the cost jumps for the data's scale.
+ * Only merges that cost at least `minCost` (a fraction of the error of one line) can be a stopping point, so noise
+ * doesn't, and a previous cost below `floor` (the noise floor) counts as `floor`.
+ *
+ * @param costs - the cost of each merge, in the order applied
+ * @param minCost - the least a merge must cost to stop before it
+ * @param floor - the noise floor, below which costs are zero
+ * @returns the number of merges to keep: at least 1, as the merge into the starting segments isn't a stopping point,
+ *   and fewer than `costs.length`, so at least two segments
+ */
+function stoppingPoint(costs: number[], minCost: number, floor: number): number {
+    let stop = costs.length - 1;
+    let bestRatio = 0;
+    for (let i = 1; i < costs.length; i++) {
+        if (costs[i] < minCost || costs[i] === 0) continue;
+        const ratio = costs[i] / Math.max(costs[i - 1], floor);
+        // On a tie, the later merge: fewer segments
+        if (ratio >= bestRatio) {
+            bestRatio = ratio;
+            stop = i;
+        }
+    }
+    return stop;
+}
+
 /** Options for {@link piecewise}. */
 export interface PiecewiseOptions {
     /**
-     * Decides whether the data is split at all. The breaks go where merging adds the most error; if that biggest jump
-     * is less than this fraction of the error of one straight line, it counts as noise and you get one line. It
-     * doesn't otherwise change how many segments you get: raising it can only turn a split into one line, lowering
-     * it can only turn one line into a split. Use `segments` for more or fewer. Default 0.03, as in Datadog's
-     * original. Ignored when `segments` is set.
+     * How much error, as a fraction of the error of one straight line, a break must account for. If the biggest jump
+     * in error while merging is less than this, it counts as noise and you get one line. And segreg only stops
+     * before a merge that adds at least this much error, so raising it usually gives fewer segments, and lowering it
+     * more (on a noisy straight line, many more). Default 0.03, as in Datadog's original. Ignored when `segments` is
+     * set.
      */
     min_stop_frac?: number;
     /**
@@ -598,7 +628,7 @@ export interface PiecewiseOptions {
     /**
      * Fit exactly this many segments, instead of letting the stopping rule decide. Use it to approximate a curve
      * with as many straight lines as you want: the stopping rule finds where the trend changes most, so on a smooth
-     * curve it returns only two or three. A whole number of at least 1. If the data has too few points for that
+     * curve it returns only its strongest bends. A whole number of at least 1. If the data has too few points for that
      * many segments (each starts with at least two distinct t values), you get as many as it can make.
      */
     segments?: number;
@@ -611,9 +641,9 @@ export interface PiecewiseOptions {
  *
  * @param t - x values
  * @param v - y values
- * @param min_stop_frac - decides whether the data is split at all: if the biggest jump in error while merging is
- *   less than this fraction of the error of one straight line, you get one line. It doesn't otherwise change how
- *   many segments you get (see {@link PiecewiseOptions.min_stop_frac})
+ * @param min_stop_frac - how much error, as a fraction of the error of one straight line, a break must account for:
+ *   less, and you get one line; and segreg only stops before a merge that adds at least this much error (see
+ *   {@link PiecewiseOptions.min_stop_frac})
  * @param min_cost_frac - noise floor: merge costs below this fraction of the data's total variation (sum of squared
  *   deviations from the mean) are treated as zero. On exactly straight data every cost is tiny, so rounding or
  *   floating-point error would otherwise look like a meaningful jump and leave the data split. At the default of
@@ -654,13 +684,14 @@ export function piecewise(
     const totalVariation = sortedV.reduce((sum, value) => sum + (value - meanV) ** 2, 0);
     const noiseFloor = min_cost_frac * totalVariation;
 
-    // Track costs and best state
+    // Track costs: every merge applied, with its cost, to choose where to stop once all are done
     let cumCost = 0.0;
     let biggestCostIncrease = 0.0;
-    let mergesSinceBest: Merge[] = [];
+    const applied: Merge[] = [];
+    const costs: number[] = [];
 
     // Main merge loop
-    // With `segments`, merge down to that many; otherwise to one, then undo back to the best state
+    // With `segments`, merge down to that many; otherwise to one, then undo back to the stopping point
     while (segTracker.segments.length > (target ?? 1) && mergeHeap.size > 0) {
         // Get next valid merge
         let nextMerge: Merge | undefined;
@@ -678,18 +709,12 @@ export function piecewise(
         const cost = nextMerge.cost < noiseFloor ? 0 : nextMerge.cost;
         const prevBiggest = biggestCostIncrease;
         cumCost += cost;
-        const costIncrease = cost - prevBiggest;
-        biggestCostIncrease = Math.max(prevBiggest, costIncrease);
-
-        // Determine if this is the new best state
-        if (biggestCostIncrease < min_stop_frac * cumCost || costIncrease === biggestCostIncrease) {
-            mergesSinceBest = [nextMerge];
-        } else {
-            mergesSinceBest.push(nextMerge);
-        }
+        biggestCostIncrease = Math.max(prevBiggest, cost - prevBiggest);
 
         // Apply the merge
         segTracker.applyMerge(nextMerge);
+        applied.push(nextMerge);
+        costs.push(cost);
 
         // Add new potential merges
         const neighbors = segTracker.getNeighbors(nextMerge.new_seg);
@@ -702,15 +727,12 @@ export function piecewise(
         }
     }
 
-    if (target === undefined) {
-        // Handle the edge case
-        if (biggestCostIncrease <= min_stop_frac * cumCost) {
-            mergesSinceBest = [];
-        }
-
-        // Undo merges to get back to best state
-        for (let i = mergesSinceBest.length - 1; i >= 0; i--) {
-            segTracker.unapplyMerge(mergesSinceBest[i]);
+    // Without `segments`, undo the merges from the chosen stopping point on. One line if no merge stood out
+    // (Datadog's check, unchanged), and otherwise stop where the next merge costs the most relative to the one before.
+    if (target === undefined && biggestCostIncrease > min_stop_frac * cumCost) {
+        const stop = stoppingPoint(costs, min_stop_frac * cumCost, noiseFloor);
+        for (let i = applied.length - 1; i >= stop; i--) {
+            segTracker.unapplyMerge(applied[i]);
         }
     }
 

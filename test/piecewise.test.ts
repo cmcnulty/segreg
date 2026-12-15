@@ -396,8 +396,18 @@ describe('segments option', () => {
             return sum + (v[i] - (seg.coeffs.intercept + seg.coeffs.slope * x)) ** 2;
         }, 0);
 
-    test('the stopping rule finds only the main bend of a smooth curve', () => {
-        expect(piecewise(t, v).segments.length).toBe(2);
+    test('the stopping rule finds where a smooth curve bends most', () => {
+        expect(piecewise(t, v).segments.length).toBe(3);
+    });
+
+    test('the stopping rule gives a wave one line for each rise and fall', () => {
+        // The demo's wave: it turns four times
+        const x = Array.from({ length: 61 }, (_, i) => i);
+        const { segments } = piecewise(
+            x,
+            x.map((i) => Math.sin(i / 5) * 10),
+        );
+        expect(segments.map((s) => Math.sign(s.coeffs.slope))).toEqual([1, -1, 1, -1, 1]);
     });
 
     test('fits exactly the number of segments asked for', () => {
