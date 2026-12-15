@@ -156,7 +156,8 @@ Both can also be passed as the third and fourth arguments, as in earlier version
 
 segreg merges neighboring segments, cheapest first, all the way to one line. Each merge adds error, and merges
 cost more as the segments get longer. segreg keeps the result from just before the merge whose cost jumps the most
-compared with the merge before it. So it finds the places where the trend changes most:
+compared with the merge before it, as long as no segment there is very short. So it finds the places where the trend
+changes most:
 
 - Data with distinct phases splits cleanly: an S-curve into three lines (flat, rising, flat), a rise that levels
   off into two
@@ -165,6 +166,9 @@ compared with the merge before it. So it finds the places where the trend change
   exponential), not a close approximation with many lines. Pass `segments` for a closer approximation
 - Noisy data needs enough points: with only a few dozen, noise can look like a bend. A noisy straight line of a few
   hundred points stays one segment
+- An outlier, or a few points straddling a jump, isn't a segment of its own: segreg doesn't stop where a segment
+  would have fewer than 5 points, or a tenth of the points in short data (at least 2). An outlier can still split an
+  otherwise straight line in two
 
 Datadog's original instead stops before the last merge whose cost jumps by more than any earlier jump, measured in
 absolute terms. As later merges join longer segments and cost more, that comes late, so it rarely gives more than

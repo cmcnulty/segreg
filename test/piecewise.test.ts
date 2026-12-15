@@ -199,14 +199,16 @@ describe('Test Messy t-values', () => {
 // Test 3: Non-Unique t-values
 describe('Test Non-Unique t-values', () => {
     test('should assign all points with the same t to the same segment', () => {
-        // Generate first part: t1 from 0 to 99.
+        // Seeded, so the noise is the same on every run
+        const rng = seedrandom('1');
+
+        // Generate first part: t1 from 0 to 99, Gaussian noise around mean 3.
         const t1 = Array.from({ length: 100 }, (_, i) => i);
-        // For simplicity, use Math.random() to simulate Gaussian noise around mean 3.
-        const v1 = Array.from({ length: 100 }, () => 3 + boxMullerRandom());
+        const v1 = Array.from({ length: 100 }, () => 3 + boxMullerRandom(rng));
 
         // Generate second part: t2 from 99 to 198.
         const t2 = Array.from({ length: 100 }, (_, i) => 99 + i);
-        const v2 = Array.from({ length: 100 }, () => 20 + boxMullerRandom());
+        const v2 = Array.from({ length: 100 }, () => 20 + boxMullerRandom(rng));
 
         // Combine the two datasets.
         const t = [...t1, ...t2];
@@ -317,15 +319,15 @@ describe('Test data that should not be segmented', () => {
 });
 
 /**
- * Helper function: Generate a standard normally distributed number using the Box–Muller transform.
- * (No seeding here; for tests relying on specific noise distributions consider seeding or fixed values.)
+ * Helper function: Generate a standard normally distributed number using the Box–Muller transform, from a seeded
+ * random number generator.
  */
-function boxMullerRandom(): number {
+function boxMullerRandom(rng: seedrandom.PRNG): number {
     let u = 0,
         v = 0;
     // Avoid u or v being 0.
-    while (u === 0) u = Math.random();
-    while (v === 0) v = Math.random();
+    while (u === 0) u = rng();
+    while (v === 0) v = rng();
     return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
 }
 
@@ -398,6 +400,34 @@ describe('segments option', () => {
 
     test('the stopping rule finds where a smooth curve bends most', () => {
         expect(piecewise(t, v).segments.length).toBe(3);
+    });
+
+    test('a few points at a jump are not a segment of their own', () => {
+        // Two points share t = 99, one at each level, and form a short stretch at the jump
+        for (let seed = 1; seed <= 20; seed++) {
+            const rng = seedrandom(String(seed));
+            const t = [...Array.from({ length: 100 }, (_, i) => i), ...Array.from({ length: 100 }, (_, i) => 99 + i)];
+            const v = t.map((x, i) => (i < 100 ? 3 : 20) + boxMullerRandom(rng));
+            expect(piecewise(t, v).segments.length).toBe(2);
+        }
+    });
+
+    test('an outlier is not a segment of its own', () => {
+        for (let seed = 1; seed <= 20; seed++) {
+            const rng = seedrandom(String(seed));
+            const t = Array.from({ length: 200 }, (_, i) => i);
+            const v = t.map(
+                (x) => (x < 100 ? 0.2 * x : 20 - 0.2 * (x - 100)) + boxMullerRandom(rng) + (x === 50 ? 20 : 0),
+            );
+            expect(piecewise(t, v).segments.length).toBe(2);
+        }
+    });
+
+    test('short data can still have short segments', () => {
+        // Three pieces of four points, with a jump between each
+        const t = Array.from({ length: 12 }, (_, i) => i);
+        const v = t.map((x) => (x < 4 ? x : x < 8 ? 20 - x : x - 8));
+        expect(piecewise(t, v).segments.map((s) => s.start_t)).toEqual([0, 4, 8]);
     });
 
     test('the stopping rule gives a wave one line for each rise and fall', () => {

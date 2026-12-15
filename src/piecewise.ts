@@ -588,17 +588,22 @@ class MinHeap<T> {
  * Only merges that cost at least `minCost` (a fraction of the error of one line) can be a stopping point, so noise
  * doesn't, and a previous cost below `floor` (the noise floor) counts as `floor`.
  *
+ * Nor can a merge that would leave a very short segment: an outlier, or a few points straddling a jump, costs far more
+ * to absorb than the noise merged before it, and would otherwise look like a break. "Very short" scales with the
+ * data (fewer than min(5, max(2, n/10)) points), so short data can still have short segments.
+ *
  * @param costs - the cost of each merge, in the order applied
  * @param minCost - the least a merge must cost to stop before it
  * @param floor - the noise floor, below which costs are zero
+ * @param hasSmall - for each merge, whether a segment before it is too short to stop at
  * @returns the number of merges to keep: at least 1, as the merge into the starting segments isn't a stopping point,
  *   and fewer than `costs.length`, so at least two segments
  */
-function stoppingPoint(costs: number[], minCost: number, floor: number): number {
+function stoppingPoint(costs: number[], minCost: number, floor: number, hasSmall: boolean[]): number {
     let stop = costs.length - 1;
     let bestRatio = 0;
     for (let i = 1; i < costs.length; i++) {
-        if (costs[i] < minCost || costs[i] === 0) continue;
+        if (costs[i] < minCost || costs[i] === 0 || hasSmall[i]) continue;
         const ratio = costs[i] / Math.max(costs[i - 1], floor);
         // On a tie, the later merge: fewer segments
         if (ratio >= bestRatio) {
@@ -689,6 +694,12 @@ export function piecewise(
     let biggestCostIncrease = 0.0;
     const applied: Merge[] = [];
     const costs: number[] = [];
+    // A stopping point leaves no segment shorter than this (see stoppingPoint): how many there are, and whether there
+    // were any before each merge
+    const minPoints = Math.min(5, Math.max(2, Math.floor(sortedT.length / 10)));
+    const isSmall = (seg: Segment) => (seg.end_index - seg.start_index < minPoints ? 1 : 0);
+    let smallSegments = initSegments.reduce((count, seg) => count + isSmall(seg), 0);
+    const hasSmall: boolean[] = [];
 
     // Main merge loop
     // With `segments`, merge down to that many; otherwise to one, then undo back to the stopping point
@@ -712,6 +723,8 @@ export function piecewise(
         biggestCostIncrease = Math.max(prevBiggest, cost - prevBiggest);
 
         // Apply the merge
+        hasSmall.push(smallSegments > 0);
+        smallSegments += isSmall(nextMerge.new_seg) - isSmall(nextMerge.left_seg) - isSmall(nextMerge.right_seg);
         segTracker.applyMerge(nextMerge);
         applied.push(nextMerge);
         costs.push(cost);
@@ -730,7 +743,7 @@ export function piecewise(
     // Without `segments`, undo the merges from the chosen stopping point on. One line if no merge stood out
     // (Datadog's check, unchanged), and otherwise stop where the next merge costs the most relative to the one before.
     if (target === undefined && biggestCostIncrease > min_stop_frac * cumCost) {
-        const stop = stoppingPoint(costs, min_stop_frac * cumCost, noiseFloor);
+        const stop = stoppingPoint(costs, min_stop_frac * cumCost, noiseFloor, hasSmall);
         for (let i = applied.length - 1; i >= stop; i--) {
             segTracker.unapplyMerge(applied[i]);
         }
